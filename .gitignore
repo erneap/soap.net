@@ -1,0 +1,8 @@
+*.dll
+*.cache
+*.json
+/SoapJournal.Api/bin
+/SoapJournal.Api/obj
+/SoapJournal.Conversion/bin
+/SoapJournal.Conversion/obj
+/SoapJournal.Library/obj
