@@ -1,7 +1,3 @@
-using System;
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
-
 namespace SoapJournal.Library.Users;
 
 /// <summary>
@@ -12,9 +8,7 @@ namespace SoapJournal.Library.Users;
 /// </summary>
 public class Preferences
 {
-    [BsonIgnoreIfNull]
     public string? PlanId { get; set; }
-    [BsonIgnoreIfNull]
     public string? TranslationId { get; set; }
     public int FontSize { get; set; } = 10;
     public DateTime StartDate { get; set; } = new DateTime(0);

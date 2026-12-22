@@ -1,17 +1,12 @@
-using System;
 using System.Security.Cryptography;
 using System.Text;
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
 using SoapJournal.Library.Exceptions;
 
 namespace SoapJournal.Library.Users;
 
 public class ResetToken
 {
-    [BsonIgnoreIfNull]
     public string? TokenString { get; set; }
-    [BsonIgnoreIfNull]
     public DateTime? Expires { get; set; }
 
     /// <summary>

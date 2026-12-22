@@ -1,45 +1,21 @@
-using System;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
 using SoapJournal.Library.Exceptions;
 
 namespace SoapJournal.Library.Users;
 
 public class User : IComparable<User>
 {
-    [BsonId]
-    [BsonRepresentation(BsonType.ObjectId)]
-    public string? Id { get; set; } = "";
-
-    [BsonElement("EMail")]
+    public string Id { get; set; } = "";
     public string Email { get; set; } = "";
-
-    [BsonElement("Password")]
     public string Password { get; set; } = "";
-
-    [BsonElement("BadAttempts")]
     public int BadAttempts { get; set; } = 0;
-
-    [BsonElement("PasswordExpires")]
     public DateTime PasswordExpires { get; set; } = new DateTime(0);
-
-    [BsonElement("Name")]
     public Name Name { get; set; } = new Name();
-
-    [BsonElement("ResetToken")]
     public ResetToken ResetToken { get; set; } = new ResetToken();
-
-    [BsonElement("SecurityQuestions")]
     public List<SecurityQuestion> SecurityQuestions { get; set; }
         = new List<SecurityQuestion>();
-    
-    [BsonElement("Administrator")]
     public bool Administrator { get; set; } = false;
-
-    [BsonElement("Preferences")]
     public Preferences Preferences { get; set; } = new Preferences();
 
     /// <summary>
