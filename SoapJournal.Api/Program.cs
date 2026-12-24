@@ -1,12 +1,14 @@
 using SoapJournal.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using SoapJournal.Api.Data;
-using Microsoft.Extensions.Options;
+using DotNetEnv;
+
+Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-var connString = builder.Configuration.GetConnectionString("Default")!;
+var connString = Environment.GetEnvironmentVariable("DATABASE_URL");
 builder.Services.AddDbContext<AppDBContext>(options => 
     options.UseMySql(connString, ServerVersion.AutoDetect(connString)));
 
