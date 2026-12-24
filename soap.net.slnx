@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="SoapJournal.Api/SoapJournal.Api.csproj" />
+  <Project Path="SoapJournal.Conversion/SoapJournal.Conversion.csproj" />
   <Project Path="SoapJournal.Library/SoapJournal.Library.csproj" />
 </Solution>

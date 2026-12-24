@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using SoapJournal.Library.Exceptions;
@@ -37,13 +39,13 @@ public class User : IComparable<User>
         var other = 0;
         for (int i=0; i < passwd.Length; i++)
         {
-            if (Regex.Match(passwd.Substring(i, 1), @"a-z").Success)
+            if (Regex.Match(passwd.Substring(i, 1), @"[a-z]").Success)
             {
                 lower++;
-            } else if (Regex.Match(passwd.Substring(i, 1), @"A-Z").Success)
+            } else if (Regex.Match(passwd.Substring(i, 1), @"[A-Z]").Success)
             {
                 upper++;
-            } else if (Regex.Match(passwd.Substring(i,1), @"0-9").Success)
+            } else if (Regex.Match(passwd.Substring(i,1), @"[0-9]").Success)
             {
                 number++;
             } else
@@ -139,5 +141,78 @@ public class User : IComparable<User>
     {
         if (other is null) return 1;
         return this.Name.CompareTo(other.Name);
+    }
+
+    /// <summary>
+    /// This routine will replace the necessary property of this class based
+    /// on the field (property name) and value.  The value, given as a string
+    /// is converted as necessary for the type of data.
+    /// </summary>
+    /// <param name="field">
+    /// The string value to designate the property to change.
+    /// </param>
+    /// <param name="value">
+    /// The string value to set the property with.
+    /// </param>
+    /// <exception cref="Exception">
+    /// A exception is thrown for field that doesn't correspong to a known 
+    /// property
+    /// </exception>
+    public void UpdateUser(string field, string value)
+    {
+        switch (field.ToLower())
+        {
+            case "email":
+            case "emailaddress":
+                this.Email = value;
+                break;
+            case "password":
+                this.SetPassword(value);
+                break;
+            case "unlock":
+                this.BadAttempts = 0;
+                break;
+            case "mustchange":
+                this.BadAttempts = -1;
+                break;
+            case "first":
+            case "firstname":
+                this.Name.First = value;
+                break;
+            case "middle":
+            case "middlename":
+                this.Name.Middle = value;
+                break;
+            case "last":
+            case "lastname":
+                this.Name.Last = value;
+                break;
+            case "admin":
+            case "administrator":
+                this.Administrator = (value.ToLower().Equals("true"));
+                break;
+            case "fontsize":
+                this.Preferences.FontSize = Convert.ToInt32(value);
+                break;
+            case "plan":
+            case "planid":
+                this.Preferences.PlanId = value;
+                break;
+            case "translation":
+            case "translationid":
+                this.Preferences.TranslationId = value;
+                break;
+            case "start":
+            case "startdate":
+                if (DateTime.TryParseExact(value, "yyyy-MM-dd", 
+                CultureInfo.InvariantCulture, DateTimeStyles.None, 
+                out DateTime startdate))
+                {
+                    this.Preferences.StartDate = startdate;
+                }
+                break;
+            default:
+                throw new Exception("unknown field");
+        }
     }
 }

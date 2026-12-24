@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using MySqlConnector;
 using SoapJournal.Library.Bible;
@@ -24,12 +25,13 @@ if (!(users is null))
 {
     foreach (OldUser oUser in users)
     {
+        var Id = (oUser.Id is null) ? ObjectId.GenerateNewId().ToString() : oUser.Id;
         User nUser = new User
         {
-            Id = oUser.Id,
+            Id = Id,
             Email = oUser.Email,
             Password = oUser.Password,
-            PasswordExpires = DateTime.Now,
+            PasswordExpires = DateTime.Now.AddDays(180),
             BadAttempts = 0,
             Administrator = oUser.Administrator
         };

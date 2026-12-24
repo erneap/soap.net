@@ -1,5 +1,6 @@
 using System;
 using Microsoft.EntityFrameworkCore;
+using SoapJournal.Library.Bible;
 using SoapJournal.Library.Entries;
 using SoapJournal.Library.Users;
 
@@ -9,4 +10,7 @@ public class AppDBContext(DbContextOptions<AppDBContext> options) : DbContext(op
 {
     public DbSet<EntryDB> entries => Set<EntryDB>();
     public DbSet<UserDB> users => Set<UserDB>();
+    public DbSet<BookDB> books => Set<BookDB>();
+    public DbSet<PlanDB> plans => Set<PlanDB>();
+    public DbSet<Translation> translations => Set<Translation>();
 }
