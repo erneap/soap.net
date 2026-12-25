@@ -2,6 +2,7 @@ using SoapJournal.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using SoapJournal.Api.Data;
 using DotNetEnv;
+using SoapJournal.Api.Services;
 
 Env.Load();
 
@@ -11,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connString = Environment.GetEnvironmentVariable("DATABASE_URL");
 builder.Services.AddDbContext<AppDBContext>(options => 
     options.UseMySql(connString, ServerVersion.AutoDetect(connString)));
+builder.Services.AddTransient<IEmailService, MailKitEmailService>();
 
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
