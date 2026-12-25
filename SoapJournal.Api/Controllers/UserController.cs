@@ -7,7 +7,9 @@ using MongoDB.Driver;
 using MongoDB.Bson;
 using SoapJournal.Library.Exceptions;
 using SoapJournal.Library.Web;
-using MongoDB.Bson.Serialization.Serializers;
+using SoapJournal.Library.Entries;
+using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace SoapJournal.Api.Controllers
 {
@@ -166,10 +168,18 @@ namespace SoapJournal.Api.Controllers
         /// This method is used for authenticating a user based on their email
         /// address and password combination
         /// </summary>
-        /// <param name="login"></param>
-        /// <returns></returns>
+        /// <param name="login">
+        /// A LoginRequest class with the proposed user's email address and 
+        /// password.
+        /// </param>
+        /// <returns>
+        /// If a good authentication, this method returns a login response with 
+        /// the user's object and the JsonWebToken for data authentication.  if
+        /// the authentication is bad, then method will return the reason for 
+        /// the bad authentication or NotFound.
+        /// </returns>
         [HttpPost("authenticate")]
-        public async Task<ActionResult<string>> Authenticate(LoginRequest login)
+        public async Task<ActionResult<LoginResponse>> Authenticate(LoginRequest login)
         {
             var tusr = await context.users.Where(
                 x => x.Email.Equals(login.Email))
@@ -182,9 +192,59 @@ namespace SoapJournal.Api.Controllers
                     var valid = user.Authenticate(login.Password);
                     if (valid)
                     {
+                        // A good authentication, so create save teh user's bad attempts
+                        // information to the database.
                         tusr.BadAttempts = user.BadAttempts;
                         await context.SaveChangesAsync();
-                        return Ok(user);
+
+                        // Create the response object and add the user data.
+                        var response = new LoginResponse();
+                        response.User = user;
+
+                        // pull an initial 90-days entries from the database to be
+                        // included with the response and add the list to the
+                        // response.
+                        DateTime days90 = DateTime.Now.AddDays(-90);
+                        var list = await context.entries.Where(
+                            x => x.EntryDate > days90 && x.UserId == user.Id)
+                            .ToListAsync();
+                        response.Entries = new List<Entry>();
+                        if (list is not null)
+                        {
+                            foreach (EntryDB item in list)
+                            {
+                                if (item.Entry is not null)
+                                {
+                                    var entry = JsonSerializer.Deserialize<Entry>(item.Entry);
+                                    if (entry is not null)
+                                    {
+                                        response.Entries.Add(entry);
+                                    }
+                                }
+                            }
+                            response.Entries.Sort();
+                        }
+
+                        // get the JsonWebToken string and add to the response.  
+                        // it is possible that an exception will be given here
+                        // so pass this instead if given.
+                        try
+                        {
+                            var jwtGenerator = new JwtTokenGenerator();
+                            var token = jwtGenerator.CreateToken(user.Id, user.Email,
+                                (user.Administrator) ? "Administrator" : "user");
+                            if (token is not null)
+                            {
+                                response.Token = token;
+                            } else
+                            {
+                                response.Token = "";
+                            }
+                        } catch (TokenException te)
+                        {
+                            return BadRequest(te.Message);
+                        }
+                        return Ok(response);
                     }
                 } catch (PasswordException pe)
                 {
@@ -199,9 +259,56 @@ namespace SoapJournal.Api.Controllers
             return NotFound("User not found");
         }
 
+        /// <summary>
+        /// This method is used to create a new user in the database from data
+        /// passed as a user object.  This must include an email address, 
+        /// plain text password, name information.
+        /// </summary>
+        /// <param name="usr">
+        /// A user object is passed to this method as the body of the post
+        /// request which includes the user's email address, a plain text
+        /// password, and a minimum of first and last name.
+        /// </param>
+        /// <returns>
+        /// A resultant user record will be returned, or a bad request with
+        /// a message as to the reason for the bad request.
+        /// </returns>
         [HttpPost]
         public async Task<ActionResult<User>> CreateUser([FromBody] User usr)
         {
+            var message = new StringBuilder();
+            if (usr.Email == "")
+            {
+                message.Append("Email not provided");
+            }
+            if (usr.Password == "")
+            {
+                if (message.ToString() != "")
+                {
+                    message.Append(", ");
+                }
+                message.Append("Password not provided");
+            }
+            if (usr.Name.First == "")
+            {
+                if (message.ToString() != "")
+                {
+                    message.Append(", ");
+                }
+                message.Append("First Name not provided");
+            }
+            if (usr.Name.Last == "")
+            {
+                if (message.ToString() != "")
+                {
+                    message.Append(", ");
+                }
+                message.Append("Last Name not provided");
+            }
+            if (message.ToString() != "")
+            {
+                return BadRequest(message.ToString());
+            }
             var tusr = await context.users.Where(
                 x => x.Email.ToLower() == usr.Email.ToLower())
                 .FirstOrDefaultAsync();
@@ -227,6 +334,48 @@ namespace SoapJournal.Api.Controllers
             return BadRequest("User already exists");
         }
 
+        /// <summary>
+        /// This method will provide a token string as the first part of a
+        /// user password reset via a reset token passed as an email to the 
+        /// user.
+        /// </summary>
+        /// <param name="update"></param>
+        /// <returns></returns>
+        [HttpPost("reset")]
+        public async Task<ActionResult<string>> StartReset(
+            [FromBody]UpdateUserRequest update)
+        {
+            var usr = await context.users.Where(x => x.Email == update.Id)
+                .FirstOrDefaultAsync();
+            if (usr is not null)
+            {
+                var user = this.ConvertUserDBToUser(usr);
+                if (user is not null)
+                {
+                    var token = user.ResetToken.SetToken();
+                    return Ok(token);
+                } else
+                {
+                    return NotFound("Couldn't convert user");
+                }
+            } 
+            return NotFound("User not found");
+        }
+
+        /// <summary>
+        /// This method will be used to update the user record by field and
+        /// value strings.  The update request object provides the user's
+        /// identifier and the field and value strings.  You will be able to
+        /// update the user's email address, password, unlock the account,
+        /// name and preference information.
+        /// </summary>
+        /// <param name="update">
+        /// An UpdateUserRequest object with the userid to update, the
+        /// field to update and the value to place in that field.
+        /// </param>
+        /// <returns>
+        /// The user object with the updated information.
+        /// </returns>
         [HttpPut]
         public async Task<ActionResult<User>> UpdateUser(
             [FromBody] UpdateUserRequest update)
@@ -253,6 +402,33 @@ namespace SoapJournal.Api.Controllers
                 }
             }
             return NotFound("User not found");
+        }
+
+        /// <summary>
+        /// This method will delete a user and any associated entries from
+        /// the database
+        /// </summary>
+        /// <param name="id">
+        /// A string value for the user identifier to delete
+        /// </param>
+        /// <returns>
+        /// a no content for completion of the delete.
+        /// </returns>
+        [HttpDelete("{id}")]
+        public async Task<ActionResult> DeleteUser(string id)
+        {
+            // Delete the user record from the database
+            var deleteCount = await context.users
+                .Where(x => x.Id == id).ExecuteDeleteAsync();
+
+            if (deleteCount > 0) 
+            {
+                // delete any associated entries with this user.
+                await context.entries.Where(x => x.UserId == id)
+                    .ExecuteDeleteAsync();
+            }
+
+            return NoContent();
         }
     }
 }
