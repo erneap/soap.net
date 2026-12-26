@@ -61,6 +61,7 @@ public class MailKitEmailService : IEmailService
         email.Body = builder.ToMessageBody();
 
         using var client = new SmtpClient();
+        client.CheckCertificateRevocation = false;
         await client.ConnectAsync(config.Host, config.Port, SecureSocketOptions.StartTls);
         await client.AuthenticateAsync(config.User, config.Password);
         await client.SendAsync(email);
