@@ -10,12 +10,15 @@ using SoapJournal.Library.Web;
 using SoapJournal.Library.Entries;
 using System.Text;
 using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Authorization;
+using SoapJournal.Api.Services;
 
 namespace SoapJournal.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class UsersController(AppDBContext context) : ControllerBase
+    [Authorize]
+    public class UsersController(AppDBContext context, IEmailService email) : ControllerBase
     {
 
         /// <summary>
@@ -179,6 +182,7 @@ namespace SoapJournal.Api.Controllers
         /// the bad authentication or NotFound.
         /// </returns>
         [HttpPost("authenticate")]
+        [AllowAnonymous]
         public async Task<ActionResult<LoginResponse>> Authenticate(LoginRequest login)
         {
             var tusr = await context.users.Where(
@@ -274,6 +278,7 @@ namespace SoapJournal.Api.Controllers
         /// a message as to the reason for the bad request.
         /// </returns>
         [HttpPost]
+        [AllowAnonymous]
         public async Task<ActionResult<User>> CreateUser([FromBody] User usr)
         {
             var message = new StringBuilder();
@@ -341,7 +346,8 @@ namespace SoapJournal.Api.Controllers
         /// </summary>
         /// <param name="update"></param>
         /// <returns></returns>
-        [HttpPost("reset")]
+        [HttpPost("forgot/reset")]
+        [AllowAnonymous]
         public async Task<ActionResult<string>> StartReset(
             [FromBody]UpdateUserRequest update)
         {
@@ -353,6 +359,35 @@ namespace SoapJournal.Api.Controllers
                 if (user is not null)
                 {
                     var token = user.ResetToken.SetToken();
+                    string message = "<!DOCTYPE html>\n<html>\n<head>\n<style>\n"
+                        + "body { background-color:lightblue;display:flex;"
+                        + "flex-direction:column;justify-content:center;"
+                        + "align-items:center;padding:10px;}\n"
+                        + "div.main {display:flex;flex-direction:column;"
+                        + "justify-content:center;align-items: center;}\n"
+                        + "div.password {background-color:blue;color:white;"
+                        + "display:flex;flex-direction:column;justify-content:"
+                        + "center;align-items:center;padding: 10px;}\n</style>"
+                        + "\n</head>\n<body>\n<h1>Soap Journal Web Application"
+                        + "</h1>\n<h2>Forgot Your Password</h2>\n<div "
+                        + "class=\"main\">\n<p>\nYou have notified the site "
+                        + "that you've forgotten your password.  The process "
+                        + "for re-establishing log in privileges is in effect.  "
+                        + "Please copy the token string below and click the link "
+                        + "to get you back to a web page to change your "
+                        + "forgotten password.\n</p>\n<p>We are glad that you've "
+                        + "choosen to enrich your life through faith!</p>\n"
+                        + "<div class=\"password\">\n"
+                        + "<p>The following is your token string to verify "
+                        + "you are the account holder:</p>\n<h2 style=\"color: "
+                        + "yellow;\">" + token + "</h2>\n<p style=\"color:"
+                        + "lightpink;text-decoration: underline;\">\n"
+                        + "<a href=\"http://www.soapjournal.org/forgot\">Link "
+                        + "back to site</a>\n</p>\n</div>\n<div style=\""
+                        + "margin-top: 25px;\">Thanks again, the webmaster."
+                        + "</div>\n</div>\n</body>\n</html>";
+                    await email.SendEmailAsync(user.Email, "Password Reset", 
+                        message);
                     return Ok(token);
                 } else
                 {

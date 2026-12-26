@@ -3,6 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using SoapJournal.Api.Data;
 using DotNetEnv;
 using SoapJournal.Api.Services;
+using Microsoft.OpenApi;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using SoapJournal.Library.Exceptions;
+using System.Text;
 
 Env.Load();
 
@@ -14,9 +19,44 @@ builder.Services.AddDbContext<AppDBContext>(options =>
     options.UseMySql(connString, ServerVersion.AutoDetect(connString)));
 builder.Services.AddTransient<IEmailService, MailKitEmailService>();
 
+var secretKey = Environment.GetEnvironmentVariable("JWT_SECRET");
+if (secretKey is null)
+{
+    throw new TokenException("No secret key");
+}
+var securityKey = new SymmetricSecurityKey(
+    Encoding.UTF8.GetBytes(secretKey));
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = "SoapJournal.com",
+        ValidAudience = "SoapJournal.Api",
+        IssuerSigningKey = securityKey
+    };
+});
+
+builder.Services.AddAuthorization();
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(opts => opts.AddDocumentTransformer((doc, _, _) => {
+    doc.Components ??= new OpenApiComponents();
+    doc.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+    doc.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" };
+    doc.Security = [new() { [new OpenApiSecuritySchemeReference("Bearer", doc)] = [] }];
+    return Task.CompletedTask;
+}));
+
 
 var app = builder.Build();
 
