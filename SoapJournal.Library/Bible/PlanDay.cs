@@ -27,32 +27,15 @@ public class PlanDay : IComparable<PlanDay>
     /// identifier, with the book identiifer, chapter and any starting and
     /// ending verse markers.
     /// </summary>
-    /// <param name="id">The identifier for the possible reading</param>
-    /// <param name="book">The string identifier for the reading</param>
-    /// <param name="chapter">The integer chapter identifier</param>
-    /// <param name="start">(Optional) the verse number for the verse to
-    /// start the reading</param>
-    /// <param name="end">(Optional) the verse number for the verse that 
-    /// ends the reading.</param>
-    public void AddReading(int id, string book, int chapter, int? start, int? end)
+    private void AddReading()
     {
         var bFound = false;
         var last = -1;
         for (var i=0; i < this.Readings.Count && !bFound; i++)
         {
-            if (this.Readings[i].Id == id)
+            if (last < this.Readings[i].Id)
             {
-                bFound = true;
-                this.Readings[i].Book = book;
-                this.Readings[i].Chapter = chapter;
-                this.Readings[i].StartingVerse = start;
-                this.Readings[i].EndingVerse = end;
-            } else
-            {
-                if (last < this.Readings[i].Id)
-                {
-                    last = this.Readings[i].Id;
-                }
+                last = this.Readings[i].Id;
             }
         }
         if (!bFound)
@@ -60,10 +43,6 @@ public class PlanDay : IComparable<PlanDay>
             PlanReading reading = new PlanReading
             {
                 Id = last + 1,
-                Book = book,
-                Chapter = chapter,
-                StartingVerse = start,
-                EndingVerse = end
             };
             this.Readings.Add(reading);
             this.Readings.Sort();
@@ -88,11 +67,54 @@ public class PlanDay : IComparable<PlanDay>
         return null;
     }
 
+    private void MoveReading(int id, string direction)
+    {
+        var pos = -1;
+        for (var i=0; i < this.Readings.Count && pos < 0; i++)
+        {
+            if (this.Readings[i].Id == id)
+            {
+                pos = i;
+            }
+        }
+        int other = -1;
+        int otherread = -1;
+        if (direction.Substring(0,1).ToLower() == "d")
+        {
+            otherread = -1;
+            if (pos < this.Readings.Count - 1)
+            {
+                otherread = pos + 1;
+            }
+            if (otherread >= 0)
+            {
+                other = this.Readings[otherread].Id;
+            }
+        } else
+        {
+            otherread = -1;
+            if (pos > 0)
+            {
+                otherread = pos - 1;
+            }
+            if (otherread >= 0)
+            {
+                other = this.Readings[otherread].Id;
+            }
+        }
+        if (other >= 0)
+        {
+            this.Readings[pos].Id = other;
+            this.Readings[otherread].Id = id;
+            this.Readings.Sort();
+        }
+    }
+
     /// <summary>
     /// This method will remove a reading from the plan day by its identifier.
     /// </summary>
     /// <param name="id">The identifier for the reading</param>
-    public void DeleteReading(int id)
+    private void DeleteReading(int id)
     {
         this.Readings.Sort();
         var pos = -1;
@@ -112,6 +134,36 @@ public class PlanDay : IComparable<PlanDay>
                 pos++;
                 this.Readings[i].Id = pos;
             }
+        }
+    }
+
+    public void UpdateDay(string field, string value, int? reading)
+    {
+        switch (field.ToLower())
+        {
+            case "addreading":
+                this.AddReading();
+                break;
+            case "deletereading":
+                this.DeleteReading(Convert.ToInt32(value));
+                break;
+            case "movereading":
+                if (reading is not null)
+                {
+                    this.MoveReading((int)reading, value);
+                }
+                break;
+            default:
+                bool found = false;
+                for (int i=0; i < this.Readings.Count && !found; i++)
+                {
+                    if (this.Readings[i].Id == reading)
+                    {
+                        found = true;
+                        this.Readings[i].Update(field, value);
+                    }
+                }
+                break;
         }
     }
 }

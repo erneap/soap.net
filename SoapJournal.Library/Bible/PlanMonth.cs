@@ -37,13 +37,14 @@ public class PlanMonth : IComparable<PlanMonth>
                 bFound = true;
                 foreach (PlanReading reading in readings)
                 {
-                    this.Days[i].AddReading(
-                        reading.Id,
-                        reading.Book,
-                        reading.Chapter,
-                        reading.StartingVerse,
-                        reading.EndingVerse
-                    );
+                    PlanReading rd = new PlanReading
+                    {
+                        Id = reading.Id,
+                        Book = reading.Book,
+                        Chapter = reading.Chapter,
+                        StartingVerse = reading.StartingVerse,
+                        EndingVerse = reading.EndingVerse
+                    };
                 }
             }
         }
@@ -59,7 +60,7 @@ public class PlanMonth : IComparable<PlanMonth>
         }
     }
 
-    public void DeleteDay(int day)
+    private void DeleteDay(int day)
     {
         var pos = -1;
         for (var i=0; i < this.Days.Count && pos < 0; i++)
@@ -74,5 +75,68 @@ public class PlanMonth : IComparable<PlanMonth>
             this.Days.RemoveAt(pos);
         }
         this.Days.Sort();
+    }
+
+    private void MoveDay(int day, string direction)
+    {
+        var pos = -1;
+        for (var i=0; i < this.Days.Count && pos < 0; i++)
+        {
+            if (this.Days[i].Id == day)
+            {
+                pos = i;
+            }
+        }
+        if (direction.Substring(0,1).ToLower() == "d")
+        {
+            int other = -1;
+            if (pos < this.Days.Count - 1)
+            {
+                other = pos + 1;
+            }
+            if (other >= 0)
+            {
+                int otherday = this.Days[other].Id;
+                this.Days[pos].Id = otherday;
+                this.Days[other].Id = day;
+            }
+        } else
+        {
+            int other = -1;
+            if (pos > 0)
+            {
+                other = pos - 1;
+            }
+            if (other >= 0)
+            {
+                int otherday = this.Days[other].Id;
+                this.Days[pos].Id = otherday;
+                this.Days[other].Id = day;
+            }
+        }
+    }
+
+    public void Update(string field, string value, int? day, int? reading)
+    {
+        switch (field.ToLower())
+        {
+            case "deleteday":
+                break;
+            case "addday":
+                break;
+            case "moveday":
+                break;
+            default:
+                bool found = false;
+                for (int d=0; d < this.Days.Count && !found; d++)
+                {
+                    if (this.Days[d].Id == day)
+                    {
+                        found = true;
+                        this.Days[d].UpdateDay(field, value, reading);
+                    }
+                }
+                break;
+        }
     }
 }
