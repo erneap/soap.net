@@ -118,11 +118,15 @@ namespace SoapJournal.Api.Controllers
         }
 
         /// <summary>
-        /// 
+        /// This method is used to update a plan by its identifier.  It will 
+        /// update the plan, its months, days and readings.
         /// </summary>
         /// <param name="req">
+        /// A UpdatePlanRequest object to describe the action and the value
+        /// to update it with.
         /// </param>
         /// <returns>
+        /// A plan object for the identifier as updated.
         /// </returns>
         [HttpPut]
         public async Task<ActionResult<Plan>> UpdatePlan(UpdatePlanRequest req)
@@ -159,6 +163,22 @@ namespace SoapJournal.Api.Controllers
                 return Ok(plan);
             }
             return NotFound("Reading plan not found");
+        }
+
+        /// <summary>
+        /// This method will delete a reading plan from the database
+        /// </summary>
+        /// <param name="id">
+        /// A string value for the plan identifier to delete.
+        /// </param>
+        /// <returns>
+        /// No Content
+        /// </returns>
+        [HttpDelete("{id}")]
+        public async Task<ActionResult> DeletePlan(string id)
+        {
+            await context.plans.Where(x => x.Id == id).ExecuteDeleteAsync();
+            return NoContent();
         }
     }
 }
