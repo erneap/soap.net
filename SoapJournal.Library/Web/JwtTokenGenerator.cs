@@ -57,8 +57,8 @@ public class JwtTokenGenerator
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             }),
             Expires = DateTime.UtcNow.AddHours(1),
-            Issuer = "SoapJournal.org",
-            Audience = "SoapJournal.Api",
+            Issuer = "https://soapjournal.org",
+            Audience = "https://soapjournal.org/api",
             SigningCredentials = credentials
         };
 

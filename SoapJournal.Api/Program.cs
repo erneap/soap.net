@@ -10,6 +10,7 @@ using SoapJournal.Library.Exceptions;
 using System.Text;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Options;
 
 Env.Load();
 
@@ -42,8 +43,8 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
-        ValidIssuer = "SoapJournal.com",
-        ValidAudience = "SoapJournal.Api",
+        ValidIssuer = "https://soapjournal.org",
+        ValidAudience = "https://soapjournal.org/api",
         IssuerSigningKey = securityKey
     };
 });

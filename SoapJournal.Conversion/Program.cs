@@ -46,7 +46,7 @@ if (!(users is null))
             nUser.SecurityQuestions.Add(new SecurityQuestion
             {
                 Id = i+1,
-                Question = ""
+                Question = 0
             });
         }
         nUser.Preferences = new Preferences

@@ -9,7 +9,7 @@ using SoapJournal.Library.Exceptions;
 using SoapJournal.Library.Web;
 using SoapJournal.Library.Entries;
 using System.Text;
-using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using SoapJournal.Api.Services;
 
@@ -236,7 +236,7 @@ namespace SoapJournal.Api.Controllers
                         {
                             var jwtGenerator = new JwtTokenGenerator();
                             var token = jwtGenerator.CreateToken(user.Id, user.Email,
-                                (user.Administrator) ? "Administrator" : "user");
+                                (user.Administrator) ? "Admin" : "User");
                             if (token is not null)
                             {
                                 response.Token = token;
@@ -254,7 +254,7 @@ namespace SoapJournal.Api.Controllers
                 {
                     tusr.BadAttempts = user.BadAttempts;
                     await context.SaveChangesAsync();
-                    return BadRequest(pe.Message);
+                    return Unauthorized(pe.Message);
                 } catch (Exception e)
                 {
                     return BadRequest(e.StackTrace);
@@ -344,12 +344,16 @@ namespace SoapJournal.Api.Controllers
         /// user password reset via a reset token passed as an email to the 
         /// user.
         /// </summary>
-        /// <param name="update"></param>
-        /// <returns></returns>
+        /// <param name="update">
+        /// An UpdateRequest object that contains the user's email address.
+        /// </param>
+        /// <returns>
+        /// a string token value or a badrequest or not found response.
+        /// </returns>
         [HttpPost("forgot/reset")]
         [AllowAnonymous]
         public async Task<ActionResult<string>> StartReset(
-            [FromBody]UpdateUserRequest update)
+            [FromBody]UpdateRequest update)
         {
             var usr = await context.users.Where(x => x.Email == update.Id)
                 .FirstOrDefaultAsync();
@@ -398,6 +402,144 @@ namespace SoapJournal.Api.Controllers
         }
 
         /// <summary>
+        /// This method is the second part for a token-based password reset.
+        /// The UpdateRequest object data includes the user's email address
+        /// the sent token via an email, and the new password.
+        /// </summary>
+        /// <param name="reset">
+        /// An UpdateRequest object that contains the required information.
+        /// </param>
+        /// <returns>
+        /// A boolean value (true) for a good password change, or BadRequest
+        /// or NotFound responses.
+        /// </returns>
+        [HttpPut("forgot/reset")]
+        [AllowAnonymous]
+        public async Task<ActionResult<bool>> CompleteReset(
+            [FromBody] UpdateRequest reset)
+        {
+            var usr = await context.users.Where(x => x.Email == reset.Id)
+                .FirstOrDefaultAsync();
+            if (usr is not null)
+            {
+                var user = this.ConvertUserDBToUser(usr);
+                var valid = user.ResetToken.CheckToken(reset.Field);
+                if (valid)
+                {
+                    try {
+                        user.SetPassword(reset.Value);
+                        usr = this.ConvertUserToUserDB(user);
+                        await context.SaveChangesAsync();
+                        return true;
+                    } catch (PasswordException pe)
+                    {
+                        return BadRequest(pe.Message);
+                    }
+                }
+                return BadRequest("Token invalid");
+            } 
+            return NotFound("User not found");
+        }
+
+        /// <summary>
+        /// This method is used to start the forgot password, change by 
+        /// security question.  The user will pass their email address to this
+        /// controller and the server will determine a random number 0-2 to 
+        /// pull the user's question.  It will pass back the user's identifier
+        /// plus the chosen question id and text.  This will allow the 
+        /// client application to display the question text and pass the user
+        /// identifier, question id and answer back, along with the new 
+        /// password 
+        /// </summary>
+        /// <param name="request">
+        /// An UpdateRequest object that contains the user's email address
+        /// </param>
+        /// <returns>
+        /// A QuestionReponse object with the user's identifier, the 
+        /// randomly selected question identifier and text.
+        /// </returns>
+        [HttpPost("forgot/question")]
+        public async Task<ActionResult<QuestionResponse>> GetSecurityQuestion(
+            [FromBody] UpdateRequest request)
+        {
+            var usr = await context.users.Where(x => x.Email == request.Id)
+                .FirstOrDefaultAsync();
+            var questions = await context.questions.ToListAsync();
+            if (usr is not null)
+            {
+                User user = this.ConvertUserDBToUser(usr);
+                int questId = RandomNumberGenerator.GetInt32(3);
+                string question = "";
+                foreach (Question q in questions)
+                {
+                    if (q.Id == questId)
+                    {
+                        question = q.question;
+                    }
+                }
+                QuestionResponse answer = new QuestionResponse
+                {
+                    Id = user.Id,
+                    QuestionId = user.SecurityQuestions[questId].Id,
+                    Question = question
+                };
+                return Ok(answer);
+            }
+            return NotFound("User not found");
+        }
+
+        /// <summary>
+        /// This method will reset the user's password if the returned question 
+        /// id and answer are valid.
+        /// </summary>
+        /// <param name="request">
+        /// An UpdateRequest object with the user's identifier, the question
+        /// identifier, a possible answer to the security question, and the
+        /// new password.  It is possible that the new password will be invalid
+        /// so it might return an error.
+        /// </param>
+        /// <returns>
+        /// A boolean true value if complete, or an error code.
+        /// </returns>
+        [HttpPut("forgot/question")]
+        public async Task<ActionResult<bool>> SecurityQuestionReset(
+            [FromBody] UpdateRequest request)
+        {
+            var usr = await context.users.Where(x => x.Id == request.Id).FirstOrDefaultAsync();
+            if (usr is not null)
+            {
+                User user = this.ConvertUserDBToUser(usr);
+                bool valid = false;
+                foreach (SecurityQuestion quest in user.SecurityQuestions)
+                {
+                    if (quest.Id == Convert.ToInt32(request.OptionalId))
+                    {
+                        valid = quest.CheckAnswer(request.Field);
+                    }
+                }
+                if (valid)
+                {
+                    try
+                    {
+                        user.SetPassword(request.Value);
+                        UserDB duser = this.ConvertUserToUserDB(user);
+                        context.Entry(usr).CurrentValues.SetValues(duser);
+                        await context.SaveChangesAsync();
+                        return true;
+                    } catch (PasswordException pe)
+                    {
+                        return BadRequest(pe.Message);
+                    } catch (Exception e)
+                    {
+                        return BadRequest(e.Message);
+                    }
+                }
+                return BadRequest("Answer not valid");
+            }
+            return NotFound("User not found");
+        }
+
+        /// <summary>
         /// This method will be used to update the user record by field and
         /// value strings.  The update request object provides the user's
         /// identifier and the field and value strings.  You will be able to
@@ -413,7 +555,7 @@ namespace SoapJournal.Api.Controllers
         /// </returns>
         [HttpPut]
         public async Task<ActionResult<User>> UpdateUser(
-            [FromBody] UpdateUserRequest update)
+            [FromBody] UpdateRequest update)
         {
             var tusr = await context.users.Where(x => x.Id == update.Id)
                 .FirstOrDefaultAsync();
@@ -433,6 +575,42 @@ namespace SoapJournal.Api.Controllers
                     } catch (Exception e)
                     {
                         return BadRequest(e.Message);
+                    }
+                }
+            }
+            return NotFound("User not found");
+        }
+
+        [HttpPut("question")]
+        public async Task<ActionResult<User>> UpdateUserQuestion(
+            UpdateRequest req)
+        {
+            int qid = Convert.ToInt32(req.OptionalId);
+            var usr = await context.users.Where(x => x.Id == req.Id)
+                .FirstOrDefaultAsync();
+            if (usr is not null)
+            {
+                User user = this.ConvertUserDBToUser(usr);
+                if (user.SecurityQuestions.Count < 3)
+                {
+                    for (var i = user.SecurityQuestions.Count; i < 3; i++)
+                    {
+                        user.SecurityQuestions.Add(new SecurityQuestion{Id = i+1});
+                    }
+                }
+                for (var i=0; i < 3; i++)
+                {   
+                    SecurityQuestion q = user.SecurityQuestions[i];
+                    if (q.Id == qid)
+                    {
+                        if (req.Field.ToLower() == "question")
+                        {
+                            q.Question = Convert.ToInt32(req.Value);
+                        } else
+                        {
+                            q.SetAnswer(req.Value);
+                        }
+                        user.SecurityQuestions[i] = q;
                     }
                 }
             }

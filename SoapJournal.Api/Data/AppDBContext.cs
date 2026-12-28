@@ -13,4 +13,5 @@ public class AppDBContext(DbContextOptions<AppDBContext> options) : DbContext(op
     public DbSet<BookDB> books => Set<BookDB>();
     public DbSet<PlanDB> plans => Set<PlanDB>();
     public DbSet<Translation> translations => Set<Translation>();
+    public DbSet<Question> questions => Set<Question>();
 }
