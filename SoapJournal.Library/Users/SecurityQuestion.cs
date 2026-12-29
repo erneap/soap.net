@@ -12,7 +12,7 @@ namespace SoapJournal.Library.Users;
 public class SecurityQuestion : IComparable<SecurityQuestion>
 {
     public int Id { get; set; } = 0;
-    public int? Question { get; set; }
+    public string? Question { get; set; }
     public string? Answer { get; set; }
     public int CompareTo(SecurityQuestion? other)
     {

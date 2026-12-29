@@ -605,7 +605,12 @@ namespace SoapJournal.Api.Controllers
                     {
                         if (req.Field.ToLower() == "question")
                         {
-                            q.Question = Convert.ToInt32(req.Value);
+                            var questid = Convert.ToInt32(req.Value);
+                            var quest = await context.questions.Where(
+                                x => x.Id == questid).FirstOrDefaultAsync();
+                            if (quest is not null) {
+                                q.Question = quest.question;
+                            }
                         } else
                         {
                             q.SetAnswer(req.Value);
@@ -613,6 +618,10 @@ namespace SoapJournal.Api.Controllers
                         user.SecurityQuestions[i] = q;
                     }
                 }
+
+                UserDB duser = this.ConvertUserToUserDB(user);
+                context.Entry(usr).CurrentValues.SetValues(duser);
+                await context.SaveChangesAsync();
             }
             return NotFound("User not found");
         }

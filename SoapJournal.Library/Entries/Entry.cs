@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace SoapJournal.Library.Entries;
@@ -52,5 +54,45 @@ public class Entry : IComparable<Entry>
     {
         return (this.EntryDate.Year == date.Year && this.EntryDate.Month == date.Month
             && this.EntryDate.Day == date.Day);
+    }
+
+    public void Update(string field, string value)
+    {
+        switch (field.ToLower())
+        {
+            case "date":
+            case "entrydate":
+                DateTime eDate = new DateTime(0);
+                string format = "yyyy-MM-dd";
+                try {
+                    DateTime.TryParseExact(value, format, CultureInfo.InvariantCulture, 
+                        DateTimeStyles.None, out eDate);
+                    this.EntryDate = eDate;
+                } catch (Exception e)
+                {
+                    throw e;
+                }
+                break;
+            case "title":
+                this.Title = value;
+                break;
+            case "scripture":
+                this.Scripture = value;
+                break;
+            case "observations":
+                this.Observations = value;
+                break;
+            case "application":
+                this.Application = value;
+                break;
+            case "prayer":
+                this.Prayer = value;
+                break;
+            case "read":
+                this.Read = (value.ToLower().Equals("true"));
+                break;
+            default:
+                throw new Exception("Unknown field");
+        }
     }
 }

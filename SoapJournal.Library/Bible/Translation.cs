@@ -18,4 +18,18 @@ public class Translation : IComparable<Translation>
         if (other is null) return 1;
         return this.Id.CompareTo(other.Id);
     }
+
+    public void Update(string field, string value)
+    {
+        switch (field.ToLower())
+        {
+            case "abbrev":
+            case "abbreviation":
+                this.Abbreviation = value;
+                break;
+            case "title":
+                this.Title = value;
+                break;
+        }
+    }
 }

@@ -46,7 +46,7 @@ if (!(users is null))
             nUser.SecurityQuestions.Add(new SecurityQuestion
             {
                 Id = i+1,
-                Question = 0
+                Question = ""
             });
         }
         nUser.Preferences = new Preferences
@@ -147,10 +147,9 @@ if (!(translations is null))
     foreach (Translation item in translations)
     {
         await using var insertCmd = new MySqlCommand(
-            "INSERT INTO translations (id, Abbreviation, Title) VALUES "
-            + "(@id, @abbrev, @title);", connection
+            "INSERT INTO translations (Abbreviation, Title) VALUES "
+            + "(@abbrev, @title);", connection
         );
-        insertCmd.Parameters.AddWithValue("@id", item.Id);
         insertCmd.Parameters.AddWithValue("@abbrev", item.Abbreviation);
         insertCmd.Parameters.AddWithValue("@title", item.Title);
         await insertCmd.ExecuteNonQueryAsync();

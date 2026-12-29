@@ -39,7 +39,9 @@ public class ResetToken
             sb.Append(letters.Substring(iChPos, 1));
         }
 
-        this.TokenString = sb.ToString();
+        byte[] ansBytes = Encoding.UTF8.GetBytes(sb.ToString());
+        byte[] ansHash = SHA384.HashData(ansBytes);
+        this.TokenString = Convert.ToBase64String(ansHash);
         this.Expires = DateTime.Now.AddMinutes(10);
 
         return this.TokenString;
@@ -50,6 +52,9 @@ public class ResetToken
         // The token given will be checked against the stored value and the 
         // current time is compared to ensure the check is completed within
         // the time limit.
+        byte[] ansBytes = Encoding.UTF8.GetBytes(token);
+        byte[] ansHash = SHA384.HashData(ansBytes);
+        token = Convert.ToBase64String(ansHash);
         var now = DateTime.Now;
         if (now > this.Expires)
         {
